@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#1b1b1f">
+<title>GHOSTING</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; }
+  html, body { margin: 0; height: 100%; background: #1b1b1f; overflow: hidden; touch-action: none; overscroll-behavior: none; }
+  body { display: flex; align-items: center; justify-content: center; font-family: "Trebuchet MS", "Segoe UI", sans-serif; }
+
+  /* 1rem = 1% of the handheld's width (set from JS) */
+  #gb { position: relative; width: 100rem; height: 172rem; overflow: hidden; background: linear-gradient(160deg, #d6d2cb 0%, #c4c0b8 60%, #b3afa7 100%);
+        border-radius: 4rem 4rem 18rem 4rem; box-shadow: inset -1.2rem -1.2rem 0 rgba(0,0,0,.08), inset 1rem 1rem 0 rgba(255,255,255,.35), 0 2rem 6rem rgba(0,0,0,.5); }
+  #gb::before { content: ""; position: absolute; left: 0; right: 0; top: 3.2rem; height: .4rem; background: rgba(0,0,0,.12); }
+
+  #top, #mid, #ctl { position: absolute; left: 0; width: 100rem; }
+  #mid { height: 16rem; } #ctl { height: 62rem; }
+  #bezel { position: absolute; left: 3rem; top: 0; width: 94rem; height: 74rem; background: #55555f;
+           border-radius: 2.5rem 2.5rem 11rem 2.5rem; box-shadow: inset 0 .6rem 1rem rgba(0,0,0,.4); }
+  #bezel .stripe { position: absolute; left: 20rem; right: 4rem; height: .5rem; border-radius: .5rem; }
+  #led { position: absolute; left: 3rem; top: 1.6rem; width: 2.6rem; height: 2.6rem; border-radius: 50%; background: #3a1414; box-shadow: inset 0 .3rem .4rem rgba(0,0,0,.5); }
+  #led.on { background: #ff3b30; box-shadow: 0 0 1.6rem #ff3b30, inset 0 -.3rem .4rem rgba(0,0,0,.3); }
+  #ledlabel { position: absolute; left: 6.6rem; top: 1.7rem; font-size: 1.9rem; color: #c9c9d1; letter-spacing: .1rem; }
+  #screen { position: absolute; left: 4rem; top: 6rem; width: 86rem; height: 77.4rem; image-rendering: pixelated; image-rendering: crisp-edges;
+            box-shadow: 0 0 0 .6rem #2c2c33; background: #9bbc0f; }
+
+  #brand { position: absolute; left: 5rem; top: 0; font-size: 5.6rem; font-style: italic; font-weight: bold; color: #2f2f8f; letter-spacing: .3rem; }
+  #brand small { font-size: 2.6rem; color: #6a6a74; font-style: normal; letter-spacing: .1rem; margin-left: 1rem; }
+
+  .pill { position: absolute; top: 9.5rem; height: 5.4rem; padding: 0 2.6rem; border-radius: 2.7rem; background: #8f8b84; color: #f2f0ea;
+          font-size: 2.3rem; font-weight: bold; display: flex; align-items: center; gap: 1.2rem; box-shadow: inset 0 -.5rem 0 rgba(0,0,0,.25); letter-spacing: .1rem; }
+  .pill.on { transform: translateY(.3rem); box-shadow: inset 0 -.2rem 0 rgba(0,0,0,.25); }
+  .sw { width: 2.6rem; height: 2.6rem; border-radius: .5rem; border: .3rem solid rgba(0,0,0,.35); }
+
+  #dpad { position: absolute; left: 6rem; top: 2rem; width: 37rem; height: 37rem; }
+  #dpad .arm { position: absolute; background: #2b2b2f; box-shadow: 0 .7rem 0 #121214; }
+  #dpad .h { left: 0; top: 12.5rem; width: 37rem; height: 12rem; border-radius: 1.6rem; }
+  #dpad .v { left: 12.5rem; top: 0; width: 12rem; height: 37rem; border-radius: 1.6rem; }
+  #dpad .dot { position: absolute; left: 16.3rem; top: 16.3rem; width: 4.4rem; height: 4.4rem; border-radius: 50%; background: radial-gradient(#222 30%, #333 70%); }
+  #dpad .tri { position: absolute; width: 0; height: 0; border: 1.8rem solid transparent; opacity: .35; }
+  #dpad .tl { left: 1.2rem; top: 16.7rem; border-right: 2.4rem solid #888; border-left: 0; }
+  #dpad .tr { right: 1.2rem; top: 16.7rem; border-left: 2.4rem solid #888; border-right: 0; }
+  #dpad .tu { left: 16.7rem; top: 1.2rem; border-bottom: 2.4rem solid #888; border-top: 0; }
+  #dpad .td { left: 16.7rem; bottom: 1.2rem; border-top: 2.4rem solid #888; border-bottom: 0; }
+  #dpad.l .tl, #dpad.r .tr, #dpad.u .tu, #dpad.dn .td { opacity: .9; }
+  #dpad.dn { transform: rotateX(-8deg); }
+  #dpad.l { transform: rotateY(-8deg); } #dpad.r { transform: rotateY(8deg); } #dpad.u { transform: rotateX(8deg); }
+
+  .btn { position: absolute; width: 17rem; height: 17rem; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #b7336c, #8b1d4f 70%);
+         box-shadow: 0 .9rem 0 #561032, 0 1.2rem 1.6rem rgba(0,0,0,.25); }
+  .btn.on { transform: translateY(.8rem); box-shadow: 0 .1rem 0 #561032; }
+  .blabel { position: absolute; font-size: 3.6rem; font-weight: bold; color: #2f2f8f; letter-spacing: .2rem; text-align: center; width: 17rem; }
+  .bhint { display: block; font-size: 2rem; color: #6a6a74; letter-spacing: .1rem; }
+  #btnB { left: 56rem; top: 19rem; } #btnA { left: 76.5rem; top: 7rem; }
+  #lblB { left: 56rem; top: 38rem; } #lblA { left: 76.5rem; top: 26rem; }
+
+  .ss { position: absolute; width: 13rem; height: 4rem; border-radius: 2rem; background: #8f8b84; transform: rotate(-25deg);
+        box-shadow: inset 0 -.5rem 0 rgba(0,0,0,.25); }
+  .ss.on { background: #6f6b64; }
+  .sslabel { position: absolute; font-size: 2.3rem; font-weight: bold; color: #2f2f8f; letter-spacing: .15rem; transform: rotate(-25deg); width: 16rem; text-align: center; }
+  #sel { left: 28rem; top: 50rem; } #sta { left: 45rem; top: 50rem; }
+  #lblSel { left: 26.5rem; top: 55.5rem; } #lblSta { left: 43.5rem; top: 55.5rem; }
+
+  #grille { position: absolute; left: 76rem; top: 45rem; transform: rotate(-28deg); display: flex; gap: 1.6rem; }
+  #grille i { display: block; width: 1.6rem; height: 15rem; border-radius: .8rem; background: #8e8a83; box-shadow: inset .4rem .4rem .4rem rgba(0,0,0,.35); }
+
+
+  /* desktop: just the screen, as large as fits with square pixels, and a line of key hints */
+  body.desk #gb { width: 0; height: 0; background: none; box-shadow: none; }
+  body.desk #gb::before, body.desk #mid, body.desk #ctl, body.desk .stripe, body.desk #led, body.desk #ledlabel { display: none; }
+  body.desk #bezel { background: none; box-shadow: none; }
+  body.desk #screen { position: fixed; box-shadow: 0 0 0 6px #2c2c33, 0 0 0 9px #55555f; }
+  #keys { display: none; position: fixed; left: 0; right: 0; bottom: 10px; text-align: center; color: #9a9aa6;
+          font: 13px/1.4 "Trebuchet MS", "Segoe UI", sans-serif; letter-spacing: .5px; }
+  body.desk #keys { display: block; }
+  #keys b { color: #e6e6ea; font-weight: normal; background: #34343c; border-radius: 4px; padding: 1px 6px; margin: 0 2px; }
+
+  /* room-code window (instead of the browser's prompt, which itch.io frames may block) */
+  #modal { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(10,10,14,.72); z-index: 10; }
+  #modal.hide { display: none; }
+  #modal .box { width: min(92vw, 420px); background: #e0f8d0; color: #081820; border: 4px solid #346856; border-radius: 10px; padding: 16px;
+                font: 15px/1.35 "Trebuchet MS", "Segoe UI", sans-serif; box-shadow: 0 10px 30px rgba(0,0,0,.5); }
+  #mTitle { font-weight: bold; letter-spacing: 1px; margin-bottom: 10px; }
+  #mText { width: 100%; height: 76px; resize: none; border: 2px solid #346856; border-radius: 6px; background: #fff; color: #081820;
+           font: 15px/1.3 ui-monospace, Consolas, monospace; padding: 8px; word-break: break-all; -webkit-user-select: text; user-select: text; }
+  #modal .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; justify-content: flex-end; }
+  #modal button { font: bold 14px "Trebuchet MS", "Segoe UI", sans-serif; letter-spacing: 1px; border: 0; border-radius: 6px; padding: 10px 14px;
+                  background: #346856; color: #e0f8d0; cursor: pointer; }
+  #modal button.alt { background: #88c070; color: #081820; }
+  #modal button.hide { display: none; }
+</style>
+</head>
+<body>
+<div id="gb">
+  <div id="top"><div id="bezel">
+    <div class="stripe" style="top:2.2rem;background:#8b1d4f"></div>
+    <div class="stripe" style="top:3.6rem;background:#2f2f8f"></div>
+    <div id="led" class="on"></div><div id="ledlabel">BATTERY</div>
+    <canvas id="screen" width="160" height="144"></canvas>
+  </div></div>
+  <div id="mid">
+  <div id="brand">GHOSTING<small>handheld</small></div>
+  <div class="pill" id="pPal" style="left:7rem"><span class="sw" id="swatch"></span><span id="tPal">COLOR</span></div>
+  <div class="pill" id="pSnd" style="left:37rem"><span id="tSnd">SOUND</span></div>
+  <div class="pill" id="pLang" style="left:72rem"><span id="tLang">TR</span></div>
+  </div>
+  <div id="ctl">
+
+  <div id="dpad"><div class="arm h"></div><div class="arm v"></div><div class="dot"></div>
+    <div class="tri tl"></div><div class="tri tr"></div><div class="tri tu"></div><div class="tri td"></div></div>
+  <div class="btn" id="btnB"></div><div class="btn" id="btnA"></div>
+  <div class="blabel" id="lblB">B<span class="bhint" id="hB">RUN</span></div>
+  <div class="blabel" id="lblA">A<span class="bhint" id="hA">JUMP</span></div>
+  <div class="ss" id="sel"></div><div class="ss" id="sta"></div>
+  <div class="sslabel" id="lblSel">SELECT</div><div class="sslabel" id="lblSta">START</div>
+  <div id="grille"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  </div>
+</div>
+
+<div id="keys"></div>
+<div id="modal" class="hide"><div class="box">
+  <div id="mTitle"></div>
+  <textarea id="mText" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="characters"></textarea>
+  <div class="row">
+    <button id="mPaste" class="alt"></button><button id="mCopy" class="alt"></button><button id="mShare" class="alt"></button>
+    <button id="mCancel" class="alt"></button><button id="mOk"></button>
+  </div>
+</div></div>
+<script>
+"use strict";
+const WASM_B64 = "__WASM_BASE64__";
+const BTN = { LEFT: 1, RIGHT: 2, A: 4, B: 8, START: 16, RESET: 32, PAL: 64, LANG: 128, ESC: 256, MUTE: 512, UP: 1024, DOWN: 2048 };
+const PALS = [
+  [[0xE8,0xE8,0xE0],[0xA0,0xA0,0xA0],[0x50,0x50,0x50],[0x10,0x10,0x10]],
+  [[0x9B,0xBC,0x0F],[0x77,0xA1,0x12],[0x30,0x62,0x30],[0x0F,0x38,0x0F]],
+  [[0xE0,0xF8,0xD0],[0x88,0xC0,0x70],[0x34,0x68,0x56],[0x08,0x18,0x20]],
+];
+const $ = id => document.getElementById(id);
+const gb = $("gb"), cv = $("screen"), cx = cv.getContext("2d"), img = cx.createImageData(160, 144);
+let W = null, mem = null;
+
+/* ---------- layout ----------
+   The handheld is 100 units wide and as tall as the phone. The game screen takes as much width as
+   the height allows, snapped to a whole multiple of 160 device pixels so every game pixel stays square.
+   Controls sit at the bottom where thumbs are; spare height goes between the parts. */
+const CTL_H = 62, MID_H = 16, MIN_H = 150;
+let R = null;   /* cached control rectangles for hit-testing */
+function fit() {
+  const Wp = window.innerWidth, Hp = window.innerHeight, dpr = window.devicePixelRatio || 1;
+  const desk = !window.matchMedia("(pointer: coarse)").matches && Wp > Hp * 1.05;
+  document.body.classList.toggle("desk", desk);
+  if (W) W.set_touch(desk ? 2 : 1);
+  R = null;
+  if (desk) {
+    const scr = $("screen"), hintH = 44;
+    let s = Math.min((Wp - 24) / 160, (Hp - hintH - 24) / 144);
+    if (s * dpr >= 1) s = Math.floor(s * dpr) / dpr;              /* whole device pixels per game pixel */
+    scr.style.position = "fixed"; scr.style.width = 160 * s + "px"; scr.style.height = 144 * s + "px";
+    scr.style.left = (Wp - 160 * s) / 2 + "px"; scr.style.top = Math.max(12, (Hp - hintH - 144 * s) / 2) + "px";
+    return;
+  }
+  $("screen").style.position = "";
+  let u = Wp / 100, h = Hp / u;
+  if (h < MIN_H) { u = Hp / MIN_H; h = MIN_H; }            /* landscape / tablets: shrink and centre */
+  document.documentElement.style.fontSize = u + "px";
+  const GAP = 2, PAD = 3;                                    /* bezel padding beside the screen */
+  let sw = Math.min(100 - 2 - 2 * PAD, (h - 3 - 13 - GAP - MID_H - CTL_H - 3) / 0.9);
+  const k = Math.floor(sw * u * dpr / 160);                /* integer scale in device pixels */
+  if (k >= 2 && k * 160 >= 0.9 * sw * u * dpr) sw = k * 160 / dpr / u;
+  const sh = sw * 0.9, bw = sw + 2 * PAD, bh = sh + 13;
+  const bez = $("bezel"), scr = $("screen");
+  bez.style.left = (50 - bw / 2) + "rem"; bez.style.width = bw + "rem"; bez.style.height = bh + "rem";
+  scr.style.left = PAD + "rem"; scr.style.top = "6rem"; scr.style.width = sw + "rem"; scr.style.height = sh + "rem";
+  const extra = Math.max(0, h - 3 - bh - GAP - MID_H - CTL_H - 3);
+  const bottom = 3 + Math.min(extra * 0.2, 8), rest = extra - (bottom - 3);
+  const topY = 3, midY = topY + bh + GAP + rest * 0.4, ctlY = h - bottom - CTL_H;
+  $("top").style.top = topY + "rem"; $("mid").style.top = midY + "rem"; $("ctl").style.top = ctlY + "rem";
+  gb.style.height = h + "rem";
+  R = null;
+}
+window.addEventListener("resize", fit); fit();
+function rects() {
+  if (R) return R;
+  const r = id => $(id).getBoundingClientRect();
+  return (R = { dpad: r("dpad"), A: r("btnA"), B: r("btnB"), sel: r("sel"), sta: r("sta"), pPal: r("pPal"), pSnd: r("pSnd"), pLang: r("pLang") });
+}
+
+/* ---------- save: the game builds the string, the page only stores it ---------- */
+function loadSave() {
+  let s = "";
+  try { s = window.Android ? Android.load() : (localStorage.getItem("ghosting") || ""); } catch (e) {}
+  if (s && s[0] === "{") {                       /* version 1.4 kept JSON: carry the progress over */
+    try { const o = JSON.parse(s); s = "G2|u" + (o.unlocked || 1) + "|p" + (o.palette || 0) + "|m" + (o.mute || 0) + (o.lang !== undefined ? "|l" + o.lang : ""); } catch (e) { s = ""; }
+  }
+  return s || "";
+}
+function writeSave(s) {
+  try { if (window.Android) Android.save(s); else localStorage.setItem("ghosting", s); } catch (e) {}
+}
+const enc = new TextEncoder(), dec = new TextDecoder();
+const str = (p, n) => dec.decode(new Uint8Array(mem.buffer, p, n));
+function buzz(ms) { try { if (window.Android && Android.vibrate) Android.vibrate(ms); else if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {} }
+
+/* ---------- input: every active finger is hit-tested against the controls each event ---------- */
+const fingers = new Map();
+let held = 0, pulse = 0, keys = 0;
+function rel(x, y) { return [x, y]; }
+const inR = (r, x, y, m) => x > r.left - m && x < r.right + m && y > r.top - m && y < r.bottom + m;
+function hit(x, y) {
+  const q = rects(), d = q.dpad, ds = d.width, split = (d.right + q.B.left) / 2;
+  let b = 0;
+  if (x < split && inR(d, x, y, ds * 0.22)) {              /* d-pad, generous zone */
+    const dx = x - (d.left + d.right) / 2, dy = y - (d.top + d.bottom) / 2;
+    if (dx < -ds * 0.11) b |= BTN.LEFT;
+    if (dx > ds * 0.11) b |= BTN.RIGHT;
+    if (dy < -ds * 0.19 && Math.abs(dx) < Math.abs(dy) * 1.6) b |= BTN.UP;    /* up jumps in play */
+    if (dy > ds * 0.19 && Math.abs(dx) < Math.abs(dy) * 1.6) b |= BTN.DOWN;
+    return b;
+  }
+  const ca = [(q.A.left + q.A.right) / 2, (q.A.top + q.A.bottom) / 2], cb = [(q.B.left + q.B.right) / 2, (q.B.top + q.B.bottom) / 2];
+  const da = Math.hypot(x - ca[0], y - ca[1]), db = Math.hypot(x - cb[0], y - cb[1]);
+  if (x >= split && Math.min(da, db) < q.A.width) return da < db ? BTN.A : BTN.B;   /* nearest of A / B */
+  const m = q.sel.height * 1.4;
+  if (inR(q.sel, x, y, m) && x < (q.sel.right + q.sta.left) / 2) return BTN.RESET;
+  if (inR(q.sta, x, y, m) && x >= (q.sel.right + q.sta.left) / 2) return BTN.START;
+  return 0;
+}
+function recompute() {
+  let b = 0; for (const [, p] of fingers) b |= hit(p[0], p[1]);
+  const fresh = b & ~held;
+  if (fresh) buzz(8);
+  held = b; paintButtons();
+}
+function paintButtons() {
+  const b = held | keys, d = $("dpad");
+  d.className = (b & BTN.LEFT) ? "l" : (b & BTN.RIGHT) ? "r" : "";
+  if (b & BTN.UP) d.className = "u"; else if (b & BTN.DOWN) d.className = "dn";
+  $("btnA").classList.toggle("on", !!(b & BTN.A)); $("btnB").classList.toggle("on", !!(b & BTN.B));
+  $("sel").classList.toggle("on", !!(b & BTN.RESET)); $("sta").classList.toggle("on", !!(b & BTN.START));
+}
+function pillAt(x, y) {
+  const q = rects(), m = q.pPal.height * 0.4;
+  if (inR(q.pPal, x, y, m)) return BTN.PAL;
+  if (inR(q.pSnd, x, y, m)) return BTN.MUTE;
+  if (inR(q.pLang, x, y, m)) return BTN.LANG;
+  return 0;
+}
+document.addEventListener("pointerdown", e => {
+  if (modalOpen()) return;
+  if (e.pointerType === "mouse") { try { window.focus(); } catch (err) {} startAudio(); }   /* a click must give the frame keyboard focus (itch.io) */
+  else e.preventDefault(); startAudio();
+  const p = rel(e.clientX, e.clientY), pill = pillAt(p[0], p[1]);
+  if (pill) { pulse |= pill; buzz(8); const el = pill === BTN.PAL ? "pPal" : pill === BTN.MUTE ? "pSnd" : "pLang"; $(el).classList.add("on"); setTimeout(() => $(el).classList.remove("on"), 120); return; }
+  fingers.set(e.pointerId, p); recompute();
+}, { passive: false });
+document.addEventListener("pointermove", e => { if (fingers.has(e.pointerId)) { e.preventDefault(); fingers.set(e.pointerId, rel(e.clientX, e.clientY)); recompute(); } }, { passive: false });
+for (const t of ["pointerup", "pointercancel", "pointerleave"]) document.addEventListener(t, e => { if (fingers.delete(e.pointerId)) recompute(); });
+document.addEventListener("contextmenu", e => e.preventDefault());
+window.addEventListener("blur", () => { fingers.clear(); keys = 0; recompute(); });
+
+function toggleFullscreen() {
+  try { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen(); } catch (e) {}
+}
+const KEYMAP = { ArrowLeft: BTN.LEFT, a: BTN.LEFT, ArrowRight: BTN.RIGHT, d: BTN.RIGHT, ArrowUp: BTN.UP, w: BTN.UP, ArrowDown: BTN.DOWN, s: BTN.DOWN, z: BTN.A, " ": BTN.A,
+                 x: BTN.B, Shift: BTN.B, Enter: BTN.START, r: BTN.RESET, Escape: BTN.ESC, g: BTN.PAL, m: BTN.MUTE, l: BTN.LANG };
+window.addEventListener("keydown", e => { if (modalOpen()) { if (e.key === "Escape") closeModal(false); return; } if (e.key === "f" || e.key === "F" || e.key === "F11") { e.preventDefault(); toggleFullscreen(); return; } const k = KEYMAP[e.key.length === 1 ? e.key.toLowerCase() : e.key]; if (k) { e.preventDefault(); startAudio(); keys |= k; paintButtons(); } });
+window.addEventListener("keyup", e => { if (modalOpen()) return; const k = KEYMAP[e.key.length === 1 ? e.key.toLowerCase() : e.key]; if (k) { keys &= ~k; paintButtons(); } });
+
+/* Android back button: leave a room first, quit only from the title screen */
+window.ghostBack = () => { if (!W || W.on_title()) return false; pulse |= BTN.ESC; return true; };
+window.ghostPause = () => { if (actx) actx.suspend(); };
+
+/* ---------- audio: the C synth fills buffers on demand ---------- */
+let actx = null;
+function startAudio() {
+  if (!W) return;
+  if (actx) { if (actx.state !== "running") actx.resume(); return; }
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    try { actx = new AC({ sampleRate: 22050, latencyHint: "interactive" }); } catch (e) { actx = new AC(); }
+    const node = actx.createScriptProcessor(2048, 0, 1), ratio = 22050 / actx.sampleRate;
+    let srcBuf = new Int16Array(0), srcPos = 0;
+    node.onaudioprocess = ev => {
+      const out = ev.outputBuffer.getChannelData(0);
+      if (ratio === 1) {
+        const p = W.audio(out.length), s = new Int16Array(mem.buffer, p, out.length);
+        for (let i = 0; i < out.length; i++) out[i] = s[i] / 32768 * 0.8;
+      } else {                                   /* device refused 22 kHz: resample (nearest) */
+        for (let i = 0; i < out.length; i++) {
+          if (srcPos >= srcBuf.length) { srcPos -= srcBuf.length; const p = W.audio(512); srcBuf = new Int16Array(mem.buffer, p, 512).slice(); }
+          out[i] = srcBuf[Math.floor(srcPos)] / 32768 * 0.8; srcPos += ratio;
+        }
+      }
+    };
+    node.connect(actx.destination);
+    if (actx.state !== "running") actx.resume();
+  } catch (e) { actx = null; }
+}
+document.addEventListener("visibilitychange", () => { if (!actx) return; if (document.hidden) actx.suspend(); else actx.resume(); });
+
+/* ---------- labels ---------- */
+const T = {
+  0: { pal: "COLOR", snd: ["MUSIC", "SFX", "MUTE"], lang: "TR", A: "JUMP", B: "RUN",
+       keys: "<b>\u2190 \u2192</b> move <b>Z</b> jump <b>X</b> run <b>\u2193</b> drop <b>R</b> restart <b>Enter</b> menu &nbsp; <b>G</b> color <b>M</b> sound <b>L</b> T\u00fcrk\u00e7e <b>F</b> fullscreen",
+       share: "Your room code", enter: "Paste a room code", copy: "COPY", copied: "COPIED!", shr: "SHARE", paste: "PASTE", ok: "OK", cancel: "CANCEL" },
+  1: { pal: "RENK", snd: ["MUZIK", "EFEKT", "SESSIZ"], lang: "EN", A: "ZIPLA", B: "KOS",
+       keys: "<b>\u2190 \u2192</b> y\u00fcr\u00fc <b>Z</b> z\u0131pla <b>X</b> ko\u015f <b>\u2193</b> d\u00fc\u015f <b>R</b> ba\u015ftan <b>Enter</b> men\u00fc &nbsp; <b>G</b> renk <b>M</b> ses <b>L</b> English <b>F</b> tam ekran",
+       share: "Oda kodun", enter: "Oda kodunu yap\u0131\u015ft\u0131r", copy: "KOPYALA", copied: "KOPYALANDI!", shr: "PAYLA\u015e", paste: "YAPI\u015eTIR", ok: "TAMAM", cancel: "\u0130PTAL" },
+};
+let shown = "";
+function labels() {
+  const L = W.lang(), P = W.palette(), M = W.mute(), key = L + "," + P + "," + M;
+  if (key === shown) return; shown = key;
+  const t = T[L], c = PALS[P][0];
+  $("tPal").textContent = t.pal; $("tSnd").textContent = "♪ " + t.snd[M]; $("tLang").textContent = t.lang;
+  $("hA").textContent = t.A; $("hB").textContent = t.B;
+  $("swatch").style.background = "rgb(" + c.join(",") + ")";
+  document.documentElement.lang = L ? "tr" : "en";
+  $("keys").innerHTML = t.keys;
+}
+
+/* ---------- room-code window ---------- */
+let modalMode = "";
+const modalOpen = () => modalMode !== "";
+function copyText(text) {
+  const ta = $("mText");
+  let allowed = true;   /* itch.io frames may block the clipboard API; then copy the old way without a console error */
+  try { const pp = document.permissionsPolicy || document.featurePolicy; if (pp && pp.allowsFeature) allowed = pp.allowsFeature("clipboard-write"); } catch (e) {}
+  try { if (allowed && navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text).then(() => true, () => legacyCopy()); } catch (e) {}
+  return Promise.resolve(legacyCopy());
+  function legacyCopy() { ta.removeAttribute("readonly"); ta.select(); let ok = false; try { ok = document.execCommand("copy"); } catch (e) {} ta.setAttribute("readonly", ""); return ok; }
+}
+function openModal(mode, code) {
+  const t = T[W.lang()], ta = $("mText");
+  modalMode = mode; fingers.clear(); held = 0; keys = 0; paintButtons();
+  $("mTitle").textContent = mode === "share" ? t.share : t.enter;
+  $("mCopy").textContent = t.copy; $("mShare").textContent = t.shr; $("mPaste").textContent = t.paste;
+  $("mOk").textContent = t.ok; $("mCancel").textContent = t.cancel;
+  $("mCopy").classList.toggle("hide", mode !== "share");
+  $("mShare").classList.toggle("hide", mode !== "share" || !navigator.share);
+  $("mPaste").classList.toggle("hide", mode !== "enter" || !(navigator.clipboard && navigator.clipboard.readText));
+  $("mCancel").classList.toggle("hide", mode !== "enter");
+  ta.value = code || ""; ta.readOnly = mode === "share";
+  $("modal").classList.remove("hide");
+  if (mode === "share") { copyText(code); ta.select(); } else setTimeout(() => ta.focus(), 50);
+}
+function closeModal(ok) {
+  const mode = modalMode; modalMode = ""; $("modal").classList.add("hide"); $("mText").blur();
+  if (mode === "enter") {
+    const bytes = ok ? enc.encode($("mText").value.trim()).slice(0, 1000) : new Uint8Array(0);
+    new Uint8Array(mem.buffer, W.inbuf(), bytes.length).set(bytes);
+    W.code_in(bytes.length);
+  }
+}
+$("mOk").onclick = () => closeModal(true);
+$("mCancel").onclick = () => closeModal(false);
+$("mCopy").onclick = () => copyText($("mText").value).then(ok => { if (ok) $("mCopy").textContent = T[W.lang()].copied; });
+$("mShare").onclick = () => { try { navigator.share({ text: "GHOSTING: " + $("mText").value }).catch(() => {}); } catch (e) {} };
+$("mPaste").onclick = () => { try { navigator.clipboard.readText().then(t => { $("mText").value = t; }, () => {}); } catch (e) {} };
+$("mText").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); closeModal(true); } });
+
+/* ---------- main loop ---------- */
+function draw() {
+  const fb = new Uint8Array(mem.buffer, W.fb(), 160 * 144), pal = PALS[W.palette()], d = img.data;
+  for (let i = 0, j = 0; i < fb.length; i++, j += 4) { const c = pal[fb[i]]; d[j] = c[0]; d[j + 1] = c[1]; d[j + 2] = c[2]; d[j + 3] = 255; }
+  cx.putImageData(img, 0, 0);
+}
+let last = 0, acc = 0;
+function frame(t) {
+  requestAnimationFrame(frame);
+  if (!last) last = t;
+  acc += Math.min(0.25, (t - last) / 1000); last = t;
+  let did = false;
+  while (acc >= 1 / 60) {
+    const died = W.step(modalOpen() ? 0 : (held | keys | pulse)); pulse = 0; acc -= 1 / 60; did = true;
+    if (died) buzz(70);
+  }
+  if (did) { W.render(); draw(); labels(); }
+
+}
+
+/* ---------- boot ---------- */
+(async () => {
+  const bin = Uint8Array.from(atob(WASM_B64), ch => ch.charCodeAt(0));
+  const wasi = { fd_close: () => 0, fd_seek: () => 70, fd_write: () => 8, proc_exit: () => {} };
+  const L = () => (W ? W.lang() : 0);
+  const env = {
+    js_save: (p, n) => writeSave(str(p, n)),
+    js_share: (p, n) => {
+      const code = str(p, n);
+      try { if (window.Android && Android.share) { Android.share(code); return 2; } } catch (e) {}
+      openModal("share", code);
+      return 1;
+    },
+    js_request_code: () => { openModal("enter", ""); return -1; },
+  };
+  const { instance } = await WebAssembly.instantiate(bin, { env, wasi_snapshot_preview1: wasi });
+  W = instance.exports; mem = W.memory;
+  if (W._initialize) W._initialize();
+  const saved = enc.encode(loadSave()).slice(0, 1000);
+  new Uint8Array(mem.buffer, W.inbuf(), saved.length).set(saved);
+  W.init(saved.length, /^tr/i.test(navigator.language || "") ? 1 : 0, document.body.classList.contains("desk") ? 2 : 1);
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
